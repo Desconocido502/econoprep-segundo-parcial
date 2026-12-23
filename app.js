@@ -85,8 +85,7 @@
     stats: {},
     enCurso: null,
     config: { cantidad: 15, temas: Object.keys(TEMAS), tipo: "todas", modo: "practica", tiempo: false, minutos: 20, ordenDoc: false, soloFalladas: false },
-    hoja: {},
-    lab: { tab: "pe", pe: { ...TRIGAL }, er: { ...GOMERA }, ej: null }
+    hoja: {}
   });
   let DATA;
   function load() {
@@ -94,7 +93,10 @@
       const raw = localStorage.getItem(STORE_KEY);
       DATA = raw ? Object.assign(defaultData(), JSON.parse(raw)) : defaultData();
       DATA.config = Object.assign(defaultData().config, DATA.config || {});
-      DATA.lab = Object.assign(defaultData().lab, DATA.lab || {});
+      /* Quita lo guardado de preguntas que ya no están */
+      DATA.intentos = DATA.intentos.filter(t => t.detalle.every(x => byId[x.id]));
+      if (DATA.enCurso && !DATA.enCurso.preguntas.every(x => byId[x.id])) DATA.enCurso = null;
+      [DATA.stats, DATA.hoja].forEach(o => Object.keys(o).forEach(k => { if (!byId[k]) delete o[k]; }));
     } catch (e) { DATA = defaultData(); }
   }
   function save() {
@@ -105,14 +107,9 @@
   /* ---------- Navegación ---------- */
   const VIEWS = [
     { id: "panel", label: "Panel", icon: "home" },
-    { id: "hoja", label: "Preguntas del documento", icon: "check2" },
-    { id: "lab", label: "Calculadora y ejercicios", icon: "calc" },
-    { id: "conceptos", label: "Apacha el concepto", icon: "tap" },
-    { id: "nuevo", label: "Nuevo examen", icon: "play" },
+    { id: "hoja", label: "Las 15 preguntas", icon: "check2" },
     { id: "examen", label: "Examen en curso", icon: "edit", onlyIf: () => DATA.enCurso },
-    { id: "banco", label: "Banco de preguntas", icon: "book" },
     { id: "tarjetas", label: "Tarjetas de repaso", icon: "cards" },
-    { id: "temas", label: "Resúmenes", icon: "layers" },
     { id: "historial", label: "Historial", icon: "history" }
   ];
   let current = "panel";
@@ -132,7 +129,7 @@
     clearInterval(timerId); timerId = null;
     current = view; document.onkeydown = null;
     renderNav();
-    const fn = { panel: viewPanel, temas: viewTemas, hoja: viewHoja, conceptos: viewConceptos, lab: viewLab, nuevo: viewNuevo, examen: viewExamen, banco: viewBanco, tarjetas: viewTarjetas, historial: viewHistorial, resultado: viewResultado }[view];
+    const fn = { panel: viewPanel, hoja: viewHoja, examen: viewExamen, tarjetas: viewTarjetas, historial: viewHistorial, resultado: viewResultado }[view];
     fn(arg);
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
@@ -146,7 +143,6 @@
     if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches('[role="button"],[role="switch"],[role="checkbox"]')) { e.preventDefault(); e.target.click(); }
   });
   const ordenar = (q, doc) => q.tipo === "vf" || (doc && q.tipo === "mc") ? q.opciones.map((_, i) => i) : shuffle(q.opciones.map((_, i) => i));
-  const CNT = t => BANCO.filter(q => q.tipo === t).length;
   function anotar(id, ok) {
     const s = DATA.stats[id] || { aciertos: 0, fallos: 0, ultimo: null };
     if (ok) s.aciertos++; else s.fallos++;
@@ -185,14 +181,13 @@
       <div class="hero ${resume ? "mt" : ""}">
         <div class="hero-txt">
           <h2>Prepárate para el segundo parcial</h2>
-          <p>Practica las 15 definiciones, resuelve los dos problemas paso a paso y mide tu nota sobre 100.</p>
+          <p>Son 15 definiciones. Lee cada una, elige el concepto correcto y mide tu nota sobre 100.</p>
           <div class="row">
-            <button class="btn btn-primary btn-lg" data-go="hoja">${ico("check2")}Preguntas del documento</button>
-            <button class="btn btn-ghost btn-lg" data-go="lab">${ico("calc")}Practicar cálculos</button>
-            <button class="btn btn-ghost btn-lg" id="simulacro">${ico("graduation")}Simulacro de 40</button>
+            <button class="btn btn-primary btn-lg" id="simulacro">${ico("play")}Empezar simulador</button>
+            <button class="btn btn-ghost btn-lg" id="real">${ico("graduation")}Modo examen</button>
           </div>
         </div>
-        <svg class="hero-pic" viewBox="0 0 290 200" aria-hidden="true"><path d="M30 172V122L152 82z" fill="#ff9d80" opacity=".3"/><path d="M152 82L262 0V46z" fill="#8ff0c8" opacity=".35" transform="translate(0 6)"/><path d="M30 14V172H276" stroke="#a9d3e6" stroke-width="2" fill="none"/><path d="M30 122H262" stroke="#c9b8ff" stroke-width="3"/><path d="M30 122L262 52" stroke="#ff9d80" stroke-width="4" stroke-linecap="round"/><path d="M30 172L262 6" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M152 85V172" stroke="#ffd166" stroke-width="2" stroke-dasharray="4 5"/><circle cx="152" cy="85" r="8" fill="#ffd166"/><g fill="#fff" font-size="12.5" font-weight="600"><text x="146" y="66" text-anchor="end">Punto de equilibrio</text><text x="152" y="190" text-anchor="middle">1,600</text><text x="262" y="138" text-anchor="end">Costo fijo</text><text x="284" y="94" text-anchor="end">Costo total</text><text x="210" y="16" text-anchor="end">Ingreso total</text></g></svg>
+        <svg class="hero-pic" viewBox="0 0 290 200" aria-hidden="true"><path d="M30 14V172H276" stroke="#a9d3e6" stroke-width="2" fill="none"/><path d="M30 93H146V172" stroke="#a9d3e6" stroke-width="1.5" stroke-dasharray="4 5" fill="none"/><path d="M54 36L238 150" stroke="#ff9d80" stroke-width="4" stroke-linecap="round"/><path d="M54 150L238 36" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="146" cy="93" r="8" fill="#ffd166"/><g fill="#fff" font-size="13" font-weight="600"><text x="244" y="34">Oferta</text><text x="226" y="166" text-anchor="middle">Demanda</text><text x="146" y="66" text-anchor="middle">Equilibrio</text><text x="276" y="190" text-anchor="end">Cantidad</text><text x="38" y="20">Precio</text></g></svg>
       </div>
 
       <div class="grid g-4 mt">
@@ -212,7 +207,6 @@
           <p class="muted" style="margin-top:0">Preguntas que fallaste la última vez que aparecieron:</p>
           <div class="stat-val" style="color:${fall ? "var(--bad)" : "var(--ok)"}">${fall}</div>
           <button class="btn btn-ghost mt" style="width:100%" id="repFall" ${fall ? "" : "disabled"}>${ico("refresh")}Practicar mis errores</button>
-          <button class="btn btn-primary" style="width:100%;margin-top:8px" id="quick15">${ico("zap")}Examen rápido de 15</button>
         </div>
       </div>
 
@@ -227,11 +221,13 @@
         </div>
       </div>`;
 
-    $("#quick15").onclick = () => iniciarExamen({ ...DATA.config, cantidad: 15, temas: Object.keys(TEMAS), tipo: "todas", soloFalladas: false, tiempo: false }, "Examen rápido");
-    $("#simulacro").onclick = simulacro;
+    $("#simulacro").onclick = simulacro; $("#real").onclick = examenReal;
     const rf = $("#repFall"); if (rf) rf.onclick = () => iniciarExamen({ ...DATA.config, cantidad: Math.min(fall, 25), temas: Object.keys(TEMAS), tipo: "todas", modo: "practica", tiempo: false, soloFalladas: true }, "Repaso de errores");
   }
-  const simulacro = () => iniciarExamen({ ...DATA.config, cantidad: 40, temas: Object.keys(TEMAS), tipo: "todas", modo: "examen", tiempo: true, minutos: 60, soloFalladas: false }, "Simulacro de 40 preguntas");
+  const base15 = () => ({ ...DATA.config, cantidad: 15, temas: Object.keys(TEMAS), tipo: "todas", ordenDoc: false, tiempo: false, soloFalladas: false });
+  const simulacro = () => iniciarExamen({ ...base15(), modo: "practica" }, "Simulador de las 15");
+  const examenReal = () => iniciarExamen({ ...base15(), modo: "examen" }, "Examen de las 15");
+  document.addEventListener("click", e => { if (e.target.closest("[data-sim]")) simulacro(); });
   function statCard(icon, fg, val, lbl) {
     return `<div class="card stat"><div class="stat-ico" style="background:color-mix(in srgb,${fg} 14%,transparent);color:${fg}">${ico(icon)}</div><div><div class="stat-val">${val}</div><div class="stat-lbl">${lbl}</div></div></div>`;
   }
@@ -256,73 +252,6 @@
     if (c.soloFalladas) { const f = new Set(falladasIds()); pool = pool.filter(q => f.has(q.id)); }
     return pool;
   }
-  function viewNuevo() {
-    setHeader("Nuevo examen", "Configura tu examen de práctica");
-    const c = DATA.config;
-    const draw = () => {
-      const pool = poolFor(c);
-      const n = Math.min(c.cantidad, pool.length);
-      $("#view").innerHTML = `
-      <div class="grid g-21">
-        <div class="card">
-          <div class="field"><span class="field-title">Número de preguntas</span>
-            <div class="chips">${[10, 15, 20, 25, 30, 50, 100, BANCO.length].map(v => `<button class="chip ${c.cantidad === v ? "on" : ""}" data-cant="${v}">${v}</button>`).join("")}</div>
-          </div>
-          <div class="field"><span class="field-title">Modo</span>
-            <div class="mode-cards">
-              <div role="button" tabindex="0" class="mode ${c.modo === "practica" ? "on" : ""}" data-modo="practica"><b>${ico("eye")}Práctica</b><span>Ves la respuesta correcta y la explicación al instante después de cada pregunta.</span></div>
-              <div role="button" tabindex="0" class="mode ${c.modo === "examen" ? "on" : ""}" data-modo="examen"><b>${ico("graduation")}Examen real</b><span>Respondes todo y ves respuestas, explicaciones y nota al final.</span></div>
-            </div>
-          </div>
-          <div class="field"><span class="field-title">Secciones <button class="btn btn-sm btn-ghost" id="allT" style="margin-left:8px">${c.temas.length === Object.keys(TEMAS).length ? "Quitar todos" : "Todos"}</button></span>
-            <div class="check-grid">${Object.entries(TEMAS).map(([k, t]) => {
-              const on = c.temas.includes(k);
-              return `<label role="checkbox" tabindex="0" aria-checked="${on}" class="check ${on ? "on" : ""}" data-tema="${k}"><span class="box">${ico("check")}</span><span><b style="font-size:14px">${t.nombre}</b><small>${BANCO.filter(q => q.tema === k).length} preguntas</small></span></label>`;
-            }).join("")}</div>
-          </div>
-          <div class="field"><span class="field-title">Tipo de pregunta</span>
-            <div class="chips">${[["todas", `Todas (${BANCO.length})`], ...Object.entries(TIPOS).map(([k, l]) => [k, `${l} (${CNT(k)})`])].map(([k, l]) => `<button class="chip ${c.tipo === k ? "on" : ""}" data-tipo="${k}">${l}</button>`).join("")}</div>
-          </div>
-          <div class="field" style="display:flex;flex-direction:column;gap:14px">
-            <div role="switch" tabindex="0" aria-checked="${c.tiempo}" class="toggle ${c.tiempo ? "on" : ""}" id="tgTime"><span class="sw"></span><span><b>Tiempo límite</b> <span class="muted">— el examen se entrega solo al acabarse</span></span></div>
-            ${c.tiempo ? `<div class="row" style="padding-left:54px"><input type="number" min="1" max="240" class="num-input" id="mins" value="${c.minutos}"><span class="muted">minutos</span></div>` : ""}
-            <div role="switch" tabindex="0" aria-checked="${c.ordenDoc}" class="toggle ${c.ordenDoc ? "on" : ""}" id="tgEx"><span class="sw"></span><span><b>Opciones en orden fijo</b> <span class="muted">— A, B, C y D siempre en el mismo lugar</span></span></div>
-            <div role="switch" tabindex="0" aria-checked="${c.soloFalladas}" class="toggle ${c.soloFalladas ? "on" : ""}" id="tgFall"><span class="sw"></span><span><b>Solo preguntas que fallé</b> <span class="muted">— ${falladasIds().length} disponibles</span></span></div>
-          </div>
-        </div>
-        <div>
-          <div class="card" style="position:sticky;top:20px">
-            <h3>${ico("flag")}Resumen</h3>
-            <div class="summary-box">
-              <div class="big">${n}</div>
-              <div class="muted">preguntas aleatorias de ${pool.length} disponibles</div>
-            </div>
-            <ul style="padding-left:18px;color:var(--text-2);font-size:14px;margin:14px 0">
-              <li>Modo: <b>${c.modo === "practica" ? "Práctica (respuestas al instante)" : "Examen real"}</b></li>
-              <li>Tiempo: <b>${c.tiempo ? c.minutos + " min" : "sin límite"}</b></li>
-              <li>${c.ordenDoc ? "Preguntas al azar; opciones en orden fijo" : "Preguntas y opciones en orden aleatorio"}</li>
-              <li>Nota sobre 100 · se aprueba con ${NOTA_APROBAR}</li>
-            </ul>
-            ${n < c.cantidad && pool.length ? `<p style="font-size:13px;color:var(--warn)">Solo hay ${pool.length} preguntas con estos filtros.</p>` : ""}
-            <button class="btn btn-primary btn-lg" style="width:100%" id="start" ${n ? "" : "disabled"}>${ico("play")}Comenzar examen</button>
-            ${!n ? `<p style="font-size:13px;color:var(--bad);margin-bottom:0">No hay preguntas con estos filtros.</p>` : ""}
-          </div>
-        </div>
-      </div>`;
-      $$("[data-cant]").forEach(b => b.onclick = () => { c.cantidad = +b.dataset.cant; save(); draw(); });
-      $$("[data-modo]").forEach(b => b.onclick = () => { c.modo = b.dataset.modo; save(); draw(); });
-      $$("[data-tipo]").forEach(b => b.onclick = () => { c.tipo = b.dataset.tipo; save(); draw(); });
-      $$("[data-tema]").forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.tema; c.temas = c.temas.includes(k) ? c.temas.filter(x => x !== k) : [...c.temas, k]; save(); draw(); });
-      $("#allT").onclick = () => { c.temas = c.temas.length === Object.keys(TEMAS).length ? [] : Object.keys(TEMAS); save(); draw(); };
-      $("#tgTime").onclick = () => { c.tiempo = !c.tiempo; save(); draw(); };
-      $("#tgEx").onclick = () => { c.ordenDoc = !c.ordenDoc; save(); draw(); };
-      $("#tgFall").onclick = () => { c.soloFalladas = !c.soloFalladas; save(); draw(); };
-      const m = $("#mins"); if (m) m.onchange = () => { c.minutos = Math.max(1, Math.min(240, +m.value || 20)); save(); draw(); };
-      $("#start").onclick = () => iniciarExamen(c, "Examen personalizado");
-    };
-    draw();
-  }
-
   async function iniciarExamen(cfg, titulo) {
     if (DATA.enCurso && !(await ask("Tienes un examen sin terminar. ¿Descartarlo y empezar uno nuevo?", "Descartar y empezar", true))) return;
     const pool = poolFor(cfg);
@@ -342,7 +271,7 @@
   /* =================== VISTA: EXAMEN =================== */
   function viewExamen() {
     const E = DATA.enCurso;
-    if (!E) { go("nuevo"); return; }
+    if (!E) { go("panel"); return; }
     const total = E.preguntas.length;
     const practica = E.modo === "practica";
     setHeader(E.titulo, `${practica ? "Modo práctica · verás la respuesta al instante" : "Modo examen · respuestas al final"}`,
@@ -386,9 +315,7 @@
           <div class="card qcard ${q.tipo}">
             <div class="q-meta">
               <span class="pill"><span class="dot" style="background:${tema.color}"></span>${tema.nombre}</span>
-              <span class="pill">${TIPOS[q.tipo]}</span>
             </div>
-            ${q.tipo === "co" ? `<div class="co-ask">Apacha el concepto que corresponde a esta definición</div>` : ""}
             <div class="q-text">${esc(q.pregunta)}</div>
             <div class="opts">${opts}</div>
             ${fb}
@@ -515,7 +442,7 @@
             </div>
             <div class="row mt">
               ${fallas ? `<button class="btn btn-accent" id="retryFails">${ico("refresh")}Repetir las ${fallas} falladas</button>` : ""}
-              <button class="btn btn-primary" data-go="nuevo">${ico("play")}Nuevo examen</button>
+              <button class="btn btn-primary" data-sim>${ico("play")}Repetir las 15</button>
             </div>
           </div>
         </div>
@@ -564,57 +491,14 @@
     };
   }
 
-  /* =================== VISTA: BANCO =================== */
-  function viewBanco() {
-    setHeader("Banco de preguntas", `${BANCO.length} preguntas con su respuesta y explicación`);
-    let q = "", tema = "", tipo = "", mostrar = true;
-    $("#view").innerHTML = `
-      <div class="card">
-        <div class="row">
-          <div class="search">${ico("search")}<input id="bq" aria-label="Buscar en el banco" placeholder="Buscar: Giffen, elasticidad, margen, misión..."></div>
-          <select class="sel" id="bt" aria-label="Sección"><option value="">Todas las secciones</option>${Object.entries(TEMAS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join("")}</select>
-          <select class="sel" id="bty" aria-label="Tipo"><option value="">Todos los tipos</option>${Object.entries(TIPOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-        </div>
-        <div class="row" style="margin-top:12px">
-          <div role="switch" tabindex="0" class="toggle on" id="bshow"><span class="sw"></span><b>Mostrar respuestas</b></div>
-          <div class="spacer"></div><span class="muted" id="bcount"></span>
-        </div>
-      </div>
-      <div class="mt" id="blist"></div>`;
-    const draw = () => {
-      const qq = q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-      const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-      const list = BANCO.filter(x => (!tema || x.tema === tema) && (!tipo || x.tipo === tipo) &&
-        (!qq || norm(x.pregunta + " " + x.opciones.join(" ") + " " + x.explicacion).includes(qq)));
-      $("#bcount").textContent = `${list.length} resultado(s)`;
-      $("#blist").className = "mt " + (mostrar ? "" : "hidden-ans");
-      $("#blist").innerHTML = list.length ? list.map(x => {
-        const s = DATA.stats[x.id];
-        return `<div class="bank-item">
-          <div class="row"><span class="q-num">Pregunta ${x.n}</span><span class="pill"><span class="dot" style="background:${TEMAS[x.tema].color}"></span>${TEMAS[x.tema].nombre}</span><span class="pill">${TIPOS[x.tipo]}</span>${s ? `<span class="pill ${s.ultimo ? "pill-ok" : "pill-bad"}">${s.aciertos}✓ ${s.fallos}✗</span>` : ""}</div>
-          <div class="bq">${esc(x.pregunta)}</div>
-          <ul class="bopts">${x.opciones.map((o, i) => `<li class="${i === x.correcta ? "c" : ""}">${x.tipo !== "vf" ? `<b>${LETRAS[i]})</b> ` : ""}${esc(o)}</li>`).join("")}</ul>
-          <div class="bx">${esc(x.explicacion)} <span class="muted">— ${esc(x.fuente)}</span></div>
-        </div>`;
-      }).join("") : `<div class="card empty">${ico("search")}Sin resultados.</div>`;
-    };
-    $("#bq").oninput = e => { q = e.target.value; draw(); };
-    $("#bt").onchange = e => { tema = e.target.value; draw(); };
-    $("#bty").onchange = e => { tipo = e.target.value; draw(); };
-    $("#bshow").onclick = e => { mostrar = !mostrar; e.currentTarget.classList.toggle("on", mostrar); draw(); };
-    draw();
-  }
-
   /* =================== VISTA: TARJETAS =================== */
   function viewTarjetas() {
-    setHeader("Tarjetas de repaso", "Lee la pregunta, piensa la respuesta y voltea la tarjeta");
-    let tema = "", deck = [], i = 0, flip = false, fuente = "quince";
-    const MAZO = { quince: BANCO.filter(q => q.id <= 15), conceptos: BANCO.filter(q => q.tipo === "co"), banco: BANCO.filter(q => q.tipo === "mc"), casos: BANCO.filter(q => q.tipo === "si" || q.tipo === "ca") };
-    const build = () => { deck = shuffle(MAZO[fuente].filter(x => !tema || x.tema === tema)); i = 0; flip = false; };
+    setHeader("Tarjetas de repaso", "Lee la definición, piensa el concepto y voltea la tarjeta");
+    let tema = "", deck = [], i = 0, flip = false;
+    const build = () => { deck = shuffle(BANCO.filter(x => !tema || x.tema === tema)); i = 0; flip = false; };
     build();
     $("#view").innerHTML = `
       <div class="row" style="justify-content:center;margin-bottom:18px">
-        <select class="sel" id="fsrc" aria-label="Mazo"><option value="quince">Las 15 definiciones del parcial</option><option value="conceptos">Definiciones con otras palabras (${CNT("co")})</option><option value="banco">Preguntas del documento (${CNT("mc")})</option><option value="casos">Cálculos y casos (${CNT("ca") + CNT("si")})</option></select>
         <select class="sel" id="ft" aria-label="Sección"><option value="">Todas las secciones</option>${Object.entries(TEMAS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join("")}</select>
         <button class="btn btn-ghost" id="fs">${ico("shuffle")}Mezclar</button>
       </div>
@@ -649,7 +533,6 @@
     $("#fp").onclick = () => { if (!deck.length) return; i = (i - 1 + deck.length) % deck.length; flip = false; draw(); };
     $("#fs").onclick = () => { build(); draw(); };
     $("#ft").onchange = e => { tema = e.target.value; build(); draw(); };
-    $("#fsrc").onchange = e => { fuente = e.target.value; build(); draw(); };
     document.onkeydown = e => {
       if (current !== "tarjetas") return;
       if (e.target.tagName === "SELECT") return;
@@ -660,34 +543,12 @@
     draw();
   }
 
-  /* =================== VISTA: RESÚMENES =================== */
-  let temaSel = "s1";
-  function viewTemas() {
-    setHeader("Resúmenes por sección", "Lo esencial de cada sección y lo que más se confunde");
-    const keys = Object.keys(RESUMENES);
-    const draw = () => {
-      const n = BANCO.filter(q => q.tema === temaSel).length;
-      $("#view").innerHTML = `
-        <div class="tabs topic-tabs">${keys.map(k => `<button data-t="${k}" class="${k === temaSel ? "on" : ""}"><span class="dot" style="background:${TEMAS[k].color}"></span>${TEMAS[k].nombre}</button>`).join("")}</div>
-        <div class="card mt resumen">${RESUMENES[temaSel]}</div>
-        <div class="row mt">
-          <button class="btn btn-primary" id="practT">${ico("play")}Practicar esta sección (${n} preguntas)</button>
-          <button class="btn btn-ghost" data-go="tarjetas">${ico("cards")}Tarjetas</button>
-        </div>`;
-      pinta($("#view"));
-      $$(".resumen .stack td").forEach(c => { c.dataset.l = c.closest("table").rows[0].cells[c.cellIndex].textContent; });
-      $$(".topic-tabs [data-t]").forEach(b => b.onclick = () => { temaSel = b.dataset.t; draw(); window.scrollTo({ top: 0 }); });
-      $("#practT").onclick = () => iniciarExamen({ ...DATA.config, cantidad: n, temas: [temaSel], tipo: "todas", modo: "practica", tiempo: false, soloFalladas: false }, "Práctica: " + TEMAS[temaSel].nombre);
-    };
-    draw();
-  }
-
   /* =================== VISTA: HOJA ORIGINAL =================== */
   let hojaVer = false;
   function viewHoja() {
     const H = DATA.hoja;
     const cont = () => { const v = Object.entries(H); $("#hcount").textContent = `${v.length}/${DOC.length} respondidas · ${v.filter(([n, r]) => DOC[n - 1].c === r).length} correctas`; $("#hbar").style.width = v.length / DOC.length * 100 + "%"; };
-    setHeader("Preguntas del documento", `${DOC.length} preguntas: las 15 definiciones textuales, los dos problemas y diversificación`,
+    setHeader("Las 15 preguntas", "Textuales y en el mismo orden del documento",
       `<button class="btn btn-ghost btn-sm" id="hclr">${ico("refresh")}Empezar de nuevo</button>`);
     const item = d => {
       const r = H[d.n], done = r !== undefined, rev = done || hojaVer;
@@ -701,7 +562,7 @@
       <div class="card hoja-bar"><div class="row"><b id="hcount"></b><div class="progress"><span id="hbar"></span></div><div role="switch" tabindex="0" aria-checked="${hojaVer}" class="toggle ${hojaVer ? "on" : ""}" id="hver"><span class="sw"></span><b>Ver todas las respuestas</b></div></div>
       <div class="jump">${K.map((k, i) => `<button class="chip" data-sec="${k}" title="${TEMAS[k].nombre}">Sección ${i + 1}</button>`).join("")}</div></div>
       ${K.map((k, i) => `<h2 class="sec-h" id="sec-${k}"><span class="dot" style="background:${TEMAS[k].color}"></span>Sección ${i + 1}: ${esc(SECCIONES[i])}</h2>${DOC.filter(d => d.s === i + 1).map(d => `<div class="card hq" id="hq${d.n}">${item(d)}</div>`).join("")}`).join("")}
-      <div class="card mt row"><b>¿Ya la dominas?</b><div class="spacer"></div><button class="btn btn-primary" id="hsim">${ico("graduation")}Hacer el simulacro de 40</button></div>`;
+      <div class="card mt row"><b>¿Ya la dominas?</b><div class="spacer"></div><button class="btn btn-primary" id="hsim">${ico("graduation")}Empezar simulador</button></div>`;
     cont();
     $("#view").onclick = e => {
       const b = e.target.closest("[data-h]"); if (!b || b.disabled || current !== "hoja") return;
@@ -712,115 +573,6 @@
     $("#hver").onclick = () => { hojaVer = !hojaVer; viewHoja(); };
     $("#hclr").onclick = async () => { if (await ask("¿Borrar tus respuestas del cuestionario y empezar de nuevo?", "Empezar de nuevo", true)) { DATA.hoja = {}; hojaVer = false; save(); go("hoja"); } };
     $("#hsim").onclick = simulacro;
-  }
-
-  /* =================== VISTA: CALCULADORA Y EJERCICIOS =================== */
-  function viewLab() {
-    const L = DATA.lab;
-    setHeader("Calculadora y ejercicios", "Cambia los números, mira el procedimiento y practica con problemas nuevos");
-    const tabs = [["pe", "Punto de equilibrio"], ["er", "Estado de resultados"], ["ej", "Ejercicios nuevos"]];
-    $("#view").innerHTML = `<div class="tabs" id="ltabs">${tabs.map(([k, t]) => `<button data-l="${k}" class="${L.tab === k ? "on" : ""}">${t}</button>`).join("")}</div><div id="lbody"></div>`;
-    $$("#ltabs button").forEach(b => b.onclick = () => { L.tab = b.dataset.l; save(); viewLab(); });
-    ({ pe: labPE, er: labER, ej: labEj })[L.tab]();
-  }
-  const irTema = t => { const b = $("#lres"); if (b) b.onclick = () => { temaSel = t; go("temas"); }; };
-  const campo = (k, t, v, u) => `<label class="campo" for="c-${k}"><span>${t}</span><span class="ent">${u !== "%" && u ? `<i>${u}</i>` : ""}<input type="number" inputmode="decimal" min="0" step="any" id="c-${k}" data-k="${k}" value="${esc(v)}">${u === "%" ? "<i>%</i>" : ""}</span></label>`;
-  const leer = (o, f) => $$("#lbody [data-k]").forEach(e => e.oninput = () => { const v = parseFloat(e.value); o[e.dataset.k] = isFinite(v) && v >= 0 ? Math.min(v, e.dataset.k.length === 1 && "itr".includes(e.dataset.k) ? 100 : 1e9) : 0; save(); f(); });
-  function pasosPE(d) {
-    const x = calcPE(d);
-    if (x.pe === null) return `<p>P − CV = ${nf(d.p, 2)} − ${nf(d.cv, 2)} = <b>${Qz(x.m)}</b>. Sin margen positivo no hay punto de equilibrio.</p>`;
-    const u = v => nf(v, Number.isInteger(+v.toFixed(6)) ? 0 : 2), sube = v => Number.isInteger(+v.toFixed(6)) ? "" : ` <span class="muted">(en la práctica, ${nf(Math.ceil(v))})</span>`;
-    return `<h3>Margen de contribución</h3><p class="fm">${nf(d.p, 2)} − ${nf(d.cv, 2)} = <mark>${Qz(x.m)}</mark></p>
-      <h3>Punto de equilibrio</h3><p class="fm">${fr(nf(d.cf), nf(x.m, 2))} = <mark>${u(x.pe)} unidades</mark>${sube(x.pe)}</p><p>En quetzales: <b>${Qz(x.peq)}</b></p>
-      <h3>Para ganar ${Qz(d.meta)}</h3><p class="fm">${fr(nf(d.cf) + " + " + nf(d.meta), nf(x.m, 2))} = <mark>${u(x.qm)} unidades</mark>${sube(x.qm)}</p><p>En quetzales: <b>${Qz(x.qm * d.p)}</b></p>
-      <h3>Al vender ${nf(d.q)} unidades</h3><p>${nf(x.it)} − ${nf(x.cvt)} − ${nf(d.cf)}</p><p class="res ${x.g < 0 ? "bad" : "ok"}">${Math.abs(x.g) < .005 ? "No gana ni pierde" : (x.g < 0 ? "Pierde " : "Gana ") + Qz(Math.abs(x.g))}</p>`;
-  }
-  function labPE() {
-    const L = DATA.lab, d = L.pe;
-    $("#lbody").innerHTML = `<div class="grid g-12"><div class="card"><h2 class="lab-h">Datos del problema</h2>${campo("p", "Precio de venta (P)", d.p, "Q")}${campo("cv", "Costo variable por unidad (CV)", d.cv, "Q")}${campo("cf", "Costos fijos (CF)", d.cf, "Q")}${campo("meta", "Ganancia deseada", d.meta, "Q")}${campo("q", "Unidades vendidas", d.q, "")}
-      <button class="btn btn-ghost mt" id="lreset">${ico("refresh")}Volver a El Trigal</button></div>
-      <div class="card resumen pasos" id="pasos"></div></div>
-      <div class="card mt"><h2 class="lab-h">Gráfica</h2><div class="gpe" id="gpe"></div><p class="mut">La zona roja es pérdida y la verde es ganancia. El punto morado son las unidades vendidas.</p></div>
-      <div class="row mt"><button class="btn btn-primary" id="lres">${ico("layers")}Ver el problema resuelto</button></div>`;
-    const draw = () => { $("#pasos").innerHTML = pasosPE(d); const g = $("#gpe"); g.innerHTML = grafPE(d, Math.max(280, Math.round(g.clientWidth))); };
-    leer(d, draw); $("#lreset").onclick = () => { L.pe = { ...TRIGAL }; save(); viewLab(); };
-    irTema("s5"); draw();
-  }
-  function labER() {
-    const L = DATA.lab, d = L.er;
-    $("#lbody").innerHTML = `<div class="grid g-12"><div class="card"><h2 class="lab-h">Datos de la empresa</h2>${campo("u", "Unidades vendidas", d.u, "")}${campo("p", "Precio de venta", d.p, "Q")}${campo("c", "Costo por unidad", d.c, "Q")}${campo("g", "Gastos administrativos", d.g, "Q")}${campo("i", "Intereses", d.i, "%")}${campo("t", "Impuestos", d.t, "%")}${campo("r", "Utilidades a repartir", d.r, "%")}
-      <button class="btn btn-ghost mt" id="lreset">${ico("refresh")}Volver a La Gomera</button></div>
-      <div class="card"><h2 class="lab-h">Estado de resultados</h2><div id="tabla"></div><p class="mut" id="ernota"></p></div></div>
-      <div class="row mt"><button class="btn btn-primary" id="lres">${ico("layers")}Ver el problema resuelto</button></div>`;
-    const draw = () => { $("#tabla").innerHTML = tablaER(d); $("#ernota").textContent = calcER(d).o < 0 ? "Con pérdida, esta calculadora no aplica intereses, impuestos ni reparto." : "Igual que en el documento, los intereses se calculan sobre la ganancia antes de intereses e impuestos."; };
-    leer(d, draw); $("#lreset").onclick = () => { L.er = { ...GOMERA }; save(); viewLab(); };
-    irTema("s6"); draw();
-  }
-  /* ---------- Ejercicios con números al azar ---------- */
-  const al = a => a[Math.floor(Math.random() * a.length)];
-  const NEG = [["Una panadería", "bandejas de pan"], ["Un vivero", "pilones"], ["Una quesería", "libras de queso"], ["Un apiario", "frascos de miel"], ["Una tostaduría", "bolsas de café"]];
-  const FIN = ["Finca El Rosario", "Finca Santa Elena", "Finca Las Nubes", "Finca San Miguel"];
-  function nuevoEj(t) {
-    if (t === "pe") {
-      const m = al([5, 8, 10, 15, 20, 25, 40]), cv = al([10, 15, 20, 30, 35, 45, 60]), pe = al([400, 500, 600, 800, 1000, 1200, 1500]), k = al([50, 100, 200]);
-      return { t, n: Math.floor(Math.random() * NEG.length), d: { p: cv + m, cv, cf: m * pe, meta: m * k, q: pe + al([-200, -100, 100, 200, 300]) }, r: {}, ok: false };
-    }
-    const c = al([10, 15, 20, 25, 30]), mu = al([10, 15, 20, 25]), u = al([1000, 1500, 2000, 2400, 3000]);
-    return { t: "er", n: Math.floor(Math.random() * FIN.length), d: { u, p: c + mu, c, g: Math.round(u * mu * al([.3, .4, .5, .6]) / 1000) * 1000, i: al([4, 5, 8, 10]), t: al([5, 10, 25]), r: al([20, 30, 40, 50]) }, r: {}, ok: false };
-  }
-  function labEj() {
-    const L = DATA.lab; if (!L.ej) { L.ej = nuevoEj("pe"); save(); }
-    const E = L.ej, d = E.d, pe = E.t === "pe", x = pe ? calcPE(d) : calcER(d), neg = NEG[E.n] || NEG[0];
-    const F = pe ? [["m", "Margen de contribución", x.m, "Q"], ["pe", "Punto de equilibrio en unidades", x.pe, ""], ["peq", "Punto de equilibrio en quetzales", x.peq, "Q"], ["qm", `Unidades para ganar Q${nf(d.meta)}`, x.qm, ""], ["g", `Resultado con ${nf(d.q)} unidades (si pierde, con signo menos)`, x.g, "Q"]]
-      : [["b", "Ganancia bruta", x.b, "Q"], ["o", "Ganancia antes de intereses e impuestos", x.o, "Q"], ["a", "Ganancia antes de impuestos", x.a, "Q"], ["n", "Ganancia neta sin repartir", x.n, "Q"], ["ret", "Ganancia neta retenida", x.ret, "Q"]];
-    const enun = pe ? `${neg[0]} vende ${neg[1]} a <b>Q${nf(d.p, 2)}</b> cada unidad. El costo variable es de <b>Q${nf(d.cv, 2)}</b> por unidad y los costos fijos son de <b>Q${nf(d.cf, 2)}</b>.`
-      : `La ${FIN[E.n] || FIN[0]} vendió <b>${nf(d.u)}</b> unidades a <b>Q${nf(d.p, 2)}</b>. Producir cada una costó <b>Q${nf(d.c, 2)}</b>. Tuvo gastos administrativos de <b>Q${nf(d.g, 2)}</b>, paga <b>${d.i}%</b> de intereses, <b>${d.t}%</b> de impuestos y reparte el <b>${d.r}%</b> de utilidades.`;
-    const val = k => { const t = String(E.r[k] ?? "").replace(/[Qq,\s]/g, "").replace("−", "-"); return t === "" ? null : Number(t); };
-    const bien = f => { const v = val(f[0]); return v !== null && Math.abs(v - f[2]) < .011; };
-    $("#lbody").innerHTML = `<div class="row" style="margin-bottom:16px"><button class="btn btn-ghost" data-nv="pe">${ico("shuffle")}Otro de punto de equilibrio</button><button class="btn btn-ghost" data-nv="er">${ico("shuffle")}Otro de estado de resultados</button></div>
-      <div class="grid g-2"><div class="card"><h2 class="lab-h">${pe ? "Punto de equilibrio" : "Estado de resultados"}</h2><p class="enun">${enun}</p>
-      ${F.map(f => { const k = f[0], b = bien(f); return `<label class="campo ${E.ok ? (b ? "ok" : "bad") : ""}" for="e-${k}"><span>${f[1]}</span><span class="ent">${f[3] ? `<i>${f[3]}</i>` : ""}<input type="text" inputmode="text" autocomplete="off" id="e-${k}" data-e="${k}" value="${esc(E.r[k] ?? "")}"></span>${E.ok ? `<em>${ico(b ? "check" : "x")}${b ? "Correcto" : "Es " + (f[3] ? Qz(f[2]) : nf(f[2]))}</em>` : ""}</label>`; }).join("")}
-      <button class="btn btn-primary mt" id="erev">${ico("check")}Revisar respuestas</button></div>
-      <div class="card resumen pasos">${E.ok ? `<div class="res ${F.every(bien) ? "ok" : "bad"}">${F.filter(bien).length} de ${F.length} correctas</div>${pe ? pasosPE(d) : tablaER(d)}` : `<h2>Procedimiento</h2><p>Resuélvelo en papel, escribe tus respuestas y revisa. Aquí aparece el procedimiento completo.</p><h3>Fórmulas</h3>${pe ? `<p class="fm">Margen = P − CV</p><p class="fm">PE = ${fr("CF", "P − CV")}</p><p class="fm">Unidades = ${fr("CF + Ganancia", "P − CV")}</p>` : `<ol><li>Ventas − costos = ganancia bruta</li><li>− gastos administrativos</li><li>− intereses (% del paso 2)</li><li>− impuestos (% del paso 3)</li><li>− utilidades (% del paso 4)</li></ol>`}`}</div></div>`;
-    $$("[data-e]").forEach(e => e.oninput = () => { E.r[e.dataset.e] = e.value; save(); });
-    $$("[data-nv]").forEach(b => b.onclick = () => { L.ej = nuevoEj(b.dataset.nv); save(); labEj(); });
-    $("#erev").onclick = () => { if (!F.some(f => val(f[0]) !== null)) { toast("Escribe al menos una respuesta"); return; } E.ok = true; save(); labEj(); };
-  }
-
-  /* =================== VISTA: APACHA EL CONCEPTO =================== */
-  let coSec = "", coDeck = [], coI = 0, coR = null, coOk = 0, coRacha = 0, coOrden = [];
-  function coNuevo(lista) { coDeck = shuffle(lista || BANCO.filter(q => q.tipo === "co" && (!coSec || q.tema === coSec))); coI = 0; coOk = 0; coRacha = 0; coMal = []; coPaso(); }
-  let coMal = [];
-  function coPaso() { coR = null; if (coDeck[coI]) coOrden = ordenar(coDeck[coI]); }
-  function viewConceptos() {
-    setHeader("Apacha el concepto", "Lee la definición y apacha el término correcto");
-    if (!coDeck.length) coNuevo();
-    const draw = () => {
-      const q = coDeck[coI], fin = !q, rev = coR !== null;
-      $("#view").innerHTML = `
-        <div class="row" style="margin-bottom:16px"><select class="sel" id="cosec" aria-label="Sección"><option value="">Todas las secciones (${CNT("co")})</option>${Object.entries(TEMAS).map(([k, t]) => `<option value="${k}" ${k === coSec ? "selected" : ""}>${t.nombre} (${BANCO.filter(x => x.tipo === "co" && x.tema === k).length})</option>`).join("")}</select>
-          <button class="btn btn-ghost" id="cosh">${ico("shuffle")}Mezclar y reiniciar</button></div>
-        <div class="exam-head"><span class="q-num">${fin ? "Terminado" : `${coI + 1} de ${coDeck.length}`}</span><div class="progress"><span style="width:${(coI + (rev ? 1 : 0)) / coDeck.length * 100}%"></span></div><span class="score-live">${coOk} correctas · racha ${coRacha}</span></div>
-        ${fin ? `<div class="card empty"><div class="verdict ${coOk / coDeck.length >= .61 ? "ok" : "bad"}">${coOk} de ${coDeck.length} correctas</div><p>${coMal.length ? "Repite las que fallaste hasta que salgan todas." : "Todas correctas. Prueba otra sección."}</p><div class="row" style="justify-content:center">${coMal.length ? `<button class="btn btn-primary" id="comal">${ico("refresh")}Repetir las ${coMal.length} falladas</button>` : ""}<button class="btn btn-ghost" id="coag">${ico("shuffle")}Jugar de nuevo</button></div></div>`
-        : `<div class="card qcard co"><div class="q-meta"><span class="pill"><span class="dot" style="background:${TEMAS[q.tema].color}"></span>${TEMAS[q.tema].nombre}</span></div>
-          <div class="q-text">${esc(q.pregunta)}</div>
-          <div class="opts">${coOrden.map((o, p) => { const c = rev ? (o === q.correcta ? "right" : o === coR ? "wrong" : "") : ""; return `<button class="opt ${c}" data-co="${o}" ${rev ? "disabled" : ""}><span class="k">${LETRAS[p]}</span><span>${esc(q.opciones[o])}</span>${c ? ico(c === "right" ? "check" : "x", "ico-r") : ""}</button>`; }).join("")}</div>
-          ${rev ? `<div class="feedback ${coR === q.correcta ? "ok" : "bad"}"><div class="fb-title">${ico(coR === q.correcta ? "check" : "x")}${coR === q.correcta ? "¡Correcto!" : "Incorrecto · es " + esc(q.opciones[q.correcta])}</div><div>${esc(q.explicacion)}</div><div class="fb-src">${ico("source")}${esc(q.fuente)}</div></div>` : ""}
-          <div class="q-nav"><span></span><button class="btn btn-primary" id="conx" ${rev ? "" : "disabled"}>${coI === coDeck.length - 1 ? "Ver resultado" : "Siguiente"}${ico("arrowR")}</button></div></div>
-          <p class="kbd-hint">Atajos: <kbd>1-4</kbd> responder · <kbd>Enter</kbd> siguiente</p>`}`;
-      const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-      $$("[data-co]").forEach(b => b.onclick = () => pick(+b.dataset.co));
-      on("#conx", next); on("#cosh", () => { coNuevo(); draw(); }); on("#coag", () => { coNuevo(); draw(); }); on("#comal", () => { coNuevo(coMal); draw(); });
-      $("#cosec").onchange = e => { coSec = e.target.value; coNuevo(); draw(); };
-    };
-    const pick = o => { const q = coDeck[coI]; if (!q || coR !== null) return; coR = o; const ok = o === q.correcta; if (ok) { coOk++; coRacha++; } else { coRacha = 0; coMal.push(q); } anotar(q.id, ok); save(); draw(); $("#conx").focus({ preventScroll: true }); };
-    const next = () => { if (coR === null) return; coI++; coPaso(); draw(); };
-    draw();
-    document.onkeydown = e => {
-      if (current !== "conceptos" || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "SELECT") return;
-      const p = "1234".indexOf(e.key); if (p >= 0 && coDeck[coI]) pick(coOrden[p]);
-      if (e.key === "Enter" && e.target.tagName !== "BUTTON") next();
-    };
   }
 
   /* =================== VISTA: HISTORIAL =================== */
@@ -841,7 +593,7 @@
             <td><b style="color:${notaColor(it.nota)};font-size:17px">${it.nota}</b></td>
             <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" data-go="resultado" data-arg="${i}">${ico("eye")}Ver</button> <button class="btn btn-danger btn-sm" data-del="${i}" title="Eliminar">${ico("trash")}</button></td>
           </tr>`).join("")}</tbody></table></div>`
-        : `<div class="empty">${ico("history")}Todavía no hay exámenes guardados.<div class="mt"><button class="btn btn-primary" data-go="nuevo">${ico("play")}Hacer mi primer examen</button></div></div>`}
+        : `<div class="empty">${ico("history")}Todavía no hay exámenes guardados.<div class="mt"><button class="btn btn-primary" data-sim>${ico("play")}Empezar simulador</button></div></div>`}
       </div>
       <div class="card mt">
         <h3>${ico("copy")}Pasar tu progreso a otro dispositivo</h3>
@@ -867,15 +619,11 @@
       try {
         const x = JSON.parse($("#ptxt").value);
         if (!x || !Array.isArray(x.intentos) || !x.stats || typeof x.stats !== "object") throw 0;
-        DATA = Object.assign(defaultData(), x); DATA.config = Object.assign(defaultData().config, x.config || {}); DATA.lab = Object.assign(defaultData().lab, x.lab || {});
+        DATA = Object.assign(defaultData(), x); DATA.config = Object.assign(defaultData().config, x.config || {});
         save(); close(); go("historial"); toast("Respaldo cargado");
       } catch (err) { toast("Ese texto no es un respaldo válido"); }
     };
   }
-
-  /* La gráfica se redibuja si cambia el ancho */
-  let anchoW = innerWidth, rz;
-  addEventListener("resize", () => { if (innerWidth === anchoW) return; anchoW = innerWidth; clearTimeout(rz); rz = setTimeout(() => { if (current === "temas") pinta($("#view")); const g = $("#gpe"); if (current === "lab" && g) g.innerHTML = grafPE(DATA.lab.pe, Math.max(280, Math.round(g.clientWidth))); }, 150); });
 
   /* ---------- Inicio ---------- */
   load();
